@@ -1,0 +1,42 @@
+name: prz4-mattermost
+services:
+  mattermost:
+    image: mattermost/mattermost-team-edition:9.5.0
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:8065:8065"
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: mysql
+      MM_SQLSETTINGS_DATASOURCE: "mmuser:${DB_MYSQL_PASSWORD}@tcp(db-mysql:3306)/mattermost?charset=utf8mb4&readTimeout=30s&writeTimeout=30s"
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_PLUGINSETTINGS_ENABLE: "false"
+    volumes:
+      - mattermost_data:/mattermost/data
+    depends_on:
+      db-mysql:
+        condition: service_healthy
+    restart: unless-stopped
+  db-mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: mattermost
+      MYSQL_USER: mmuser
+      MYSQL_PASSWORD: ${DB_MYSQL_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -ummuser -Nse 'SELECT 1' mattermost"]
+      interval: 3s
+      timeout: 5s
+      retries: 50
+    restart: unless-stopped
+networks:
+  default:
+    name: prz4-mattermost-net
+    driver: bridge
+volumes:
+  mattermost_data:
+    name: prz4-mattermost-data
+  mysql_data:
