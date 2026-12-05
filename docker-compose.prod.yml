@@ -38,3 +38,4 @@ volumes:
   mattermost_data:
     name: prz4-mattermost-data
   postgres_data:
+    name: ${PRZ4_POSTGRES_VOLUME:-prz4-mattermost_postgres_data}

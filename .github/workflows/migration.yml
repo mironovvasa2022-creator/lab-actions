@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Back up, migrate, verify and deploy
         env:
+          PRZ4_POSTGRES_VOLUME: ${{ vars.PRZ4_POSTGRES_VOLUME }}
           DB_MYSQL_ROOT_PASSWORD: ${{ secrets.DB_MYSQL_ROOT_PASSWORD }}
           DB_MYSQL_PASSWORD: ${{ secrets.DB_MYSQL_PASSWORD }}
           DB_POSTGRES_PASSWORD: ${{ secrets.DB_POSTGRES_PASSWORD }}
