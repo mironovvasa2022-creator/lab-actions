@@ -1,0 +1,23 @@
+name: Deploy and verify monitoring
+on:
+  push:
+    branches: [monitoring]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: monitoring-pr6
+jobs:
+  validate-and-deploy:
+    runs-on: self-hosted
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: prz6-source
+      - name: Validate Compose and Prometheus rules
+        run: bash prz6-source/monitoring/ci.sh validate
+      - name: Deploy monitoring
+        run: bash prz6-source/monitoring/ci.sh deploy
+      - name: Verify four targets, Docker, PostgreSQL and Grafana
+        run: bash prz6-source/monitoring/ci.sh verify
