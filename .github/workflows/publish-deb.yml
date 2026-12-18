@@ -1,0 +1,48 @@
+name: Publish syspulse to Nexus
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: syspulse-release
+jobs:
+  build-publish-verify:
+    runs-on: self-hosted
+    timeout-minutes: 15
+    env:
+      BUILDER: golang:1.21-bookworm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build static Linux amd64 binary
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src" -w /src "$BUILDER" bash -ec '
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -o dist/syspulse .
+            file dist/syspulse | grep "statically linked"
+          '
+      - name: Package and inspect Debian archive
+        run: docker run --rm -v "$PWD:/src" -w /src "$BUILDER" bash ci/package.sh
+      - name: Publish to Nexus APT
+        env:
+          NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
+          NEXUS_USER: ${{ secrets.NEXUS_USER }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          docker run --rm --network prz5 -v "$PWD/dist:/dist:ro"             -e NEXUS_HOST -e NEXUS_USER -e NEXUS_PASSWORD "$BUILDER" bash -ec '
+              curl -fsS -w "Upload HTTP %{http_code}\n" -u "$NEXUS_USER:$NEXUS_PASSWORD"                 -H "Content-Type: application/vnd.debian.binary-package"                 --data-binary "@/dist/syspulse_$(cat /dist/version)_amd64.deb"                 "http://$NEXUS_HOST:8081/repository/syspulse/"
+            '
+      - name: Verify signed APT install on Ubuntu 22.04
+        env:
+          NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
+        run: |
+          docker run --rm --network prz5 --platform linux/amd64             -e NEXUS_HOST -e EXPECTED="$(cat dist/version)"             -v "$PWD/syspulse.asc:/etc/apt/keyrings/syspulse.asc:ro"             -v "$PWD/ci/verify.sh:/verify.sh:ro" ubuntu:22.04 bash /verify.sh
+      - name: Save Debian package
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: syspulse-deb
+          path: dist/*.deb
+          retention-days: 7
