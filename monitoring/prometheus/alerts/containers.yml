@@ -1,0 +1,17 @@
+groups:
+  - name: services
+    rules:
+      - record: postgres_up
+        expr: pg_up
+      - record: postgres_connections
+        expr: sum(pg_stat_database_numbackends)
+      - alert: MonitoringTargetDown
+        expr: up{job=~"cadvisor|postgres"} == 0
+        for: 30s
+      - alert: PostgresDown
+        expr: postgres_up == 0
+        for: 30s
+        labels: {severity: critical}
+      - alert: PostgresManyConnections
+        expr: postgres_connections > 50
+        for: 1m

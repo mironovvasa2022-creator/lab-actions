@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Monitoring
+    type: file
+    updateIntervalSeconds: 15
+    options: {path: /var/lib/prz6}
